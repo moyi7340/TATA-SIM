@@ -1,0 +1,9 @@
+[Unit]
+Description=TATA SIM encrypted daily snapshot
+[Service]
+Type=oneshot
+User=tatasim
+EnvironmentFile=/etc/tatasim/gateway.env
+WorkingDirectory=/opt/tatasim/current/server
+ExecStart=/opt/tatasim/current/venv/bin/python store.py backup
+UMask=0077

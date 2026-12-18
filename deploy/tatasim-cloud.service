@@ -1,0 +1,30 @@
+[Unit]
+Description=TATA SIM private Cloudflare connector
+Wants=network-online.target
+After=network-online.target tatasim.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+DynamicUser=yes
+SupplementaryGroups=tatasim-tunnel
+LoadCredential=tunnel.token:/etc/tatasim-cloud/tunnel.token
+ExecStart=/usr/local/bin/cloudflared tunnel --no-autoupdate --loglevel warn --metrics 127.0.0.1:39717 run --token-file ${CREDENTIALS_DIRECTORY}/tunnel.token
+Restart=always
+RestartSec=6
+TimeoutStopSec=36
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

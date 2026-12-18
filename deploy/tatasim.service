@@ -1,0 +1,19 @@
+[Unit]
+Description=TATA SIM private gateway
+After=local-fs.target
+[Service]
+User=tatasim
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/tatasim/current/server
+EnvironmentFile=/etc/tatasim/gateway.env
+ExecStart=/opt/tatasim/current/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8765 --no-access-log --no-proxy-headers
+Restart=on-failure
+RestartSec=8
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/tatasim
+[Install]
+WantedBy=multi-user.target

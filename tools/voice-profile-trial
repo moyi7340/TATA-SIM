@@ -1,0 +1,83 @@
+#!/bin/bash
+set -eu -o pipefail
+umask 077
+cd /opt/tatasim/current/server
+set -a
+source /etc/tatasim/gateway.env
+set +a
+q(){ timeout 15 qmicli -d /dev/cdc-wdm0 --device-open-qmi "$@"; }
+profiles(){ q --pdc-list-configs=software; }
+mode(){ python3 /opt/tatasim/current/tools/profile_selection.py "$@"; }
+active(){ profiles | awk '/Description:/{p=$2} /Status: +Active/{print p}'; }
+id(){ awk -v p="$1" '/Description:/{n=$2} /ID:/ && n==p {gsub(/:/,"",$2);print $2}' "$backup/before"; }
+switch_profile(){
+ local code
+ code=$(id "$1")
+ [[ "$code" =~ ^[0-9A-F]{40}$ ]] || return 1
+ q --pdc-activate-config="software,$code" || true
+ sleep 18
+}
+ready(){
+ for i in {1..15};do
+  if [[ -c /dev/cdc-wdm0 && -c "$AT_PORT" && -c "$PCM_PORT" ]] && [[ $(active) == "$1" ]];then
+   if q --nas-get-serving-system > "$backup/network-after" && grep -q "Registration state: 'registered'" "$backup/network-after" && grep -q "PS: 'attached'" "$backup/network-after" && grep -q "CS: 'attached'" "$backup/network-after"; then
+    echo "Verified $1 and network attached"
+    return 0
+   fi
+  fi
+  sleep 3
+ done
+ return 1
+}
+serial_check(){
+ ../venv/bin/python - <<'PY'
+import modem,os
+m=modem.Modem(os.environ['AT_PORT'])
+m.check_sim()
+print('SIM and SMS checked',m.network(),m.signal())
+print('IMS active',any(x.replace(' ','')=='+CGACT:2,1' for x in m.at('AT+CGACT?')))
+m.port.close()
+PY
+}
+backup=$(mktemp -d /root/tata-selection.XXXXXXXX)
+echo "Saved $backup"
+profiles >"$backup/before"
+q --wds-get-profile-list=3gpp >"$backup/pdp"
+q --nas-get-system-selection-preference >"$backup/selection"
+mode >"$backup/automatic"
+cat "$backup/automatic"
+[[ -n $(id ROW_Gen_NonVoLTE) && -n $(id VoLTE-ATT) ]]
+if [[ ${1:-} == trial ]];then
+ [[ $(active) == ROW_Gen_NonVoLTE ]]
+ grep -q 'selection 3$' "$backup/automatic"
+elif [[ ${1:-} != restore ]];then exit 2; fi
+../venv/bin/python - <<'PY'
+from store import *
+a=items('call',1)
+assert not a or a[0]['status'] in ['ended','blocked','missed']
+assert not sql("select count(*) from queue where state in ('queued','sending')").fetchone()[0]
+PY
+/opt/tatasim/current/deploy/manage backup
+cleanup(){
+ systemctl start tatasim
+ systemctl start tatasim-radio.timer
+ systemctl start tatasim-radio.service || true
+}
+restore(){
+ trap - ERR
+ set +e
+ echo "Restoring automatic profile selection"
+ for i in {1..6};do if [[ -c /dev/cdc-wdm0 ]] && mode automatic;then break;fi;sleep 4;done
+ if [[ $(active) != ROW_Gen_NonVoLTE ]];then switch_profile ROW_Gen_NonVoLTE;fi
+ ready ROW_Gen_NonVoLTE && serial_check
+ mode
+}
+trap cleanup EXIT
+systemctl stop tatasim-radio.timer tatasim-radio.service tatasim
+if [[ $1 == restore ]];then restore;exit;fi
+if mode manual && switch_profile VoLTE-ATT && ready VoLTE-ATT && serial_check && mode | grep 'selection 0$' && sleep 6 && ready VoLTE-ATT; then
+ echo 'Trial profile verified'
+else
+ restore
+ exit 1
+fi

@@ -1,0 +1,78 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+base=/opt/tatasim
+conf=/etc/tatasim
+data=/var/lib/tatasim
+[ "$(id -u)" = 0 ] || { echo "需要 sudo";exit 1; }
+run_store(){
+  set -a
+  source "$conf/gateway.env"
+  set +a
+  runuser -u tatasim --preserve-environment -- "$base/current/venv/bin/python" "$base/current/server/store.py" "$@"
+}
+switch_release(){
+  ln -sfn "$1" "$base/next"
+  mv -Tf "$base/next" "$base/current"
+  cp "$base/current/deploy"/tatasim.service "$base/current/deploy"/tatasim-backup.{timer,service} /etc/systemd/system/
+  systemctl daemon-reload
+}
+case "${1:-}" in
+install|upgrade)
+  if [ "$1" = install ]; then
+    [ ! -L "$base/current" ] || { echo "已安装，请使用 upgrade";exit 1; }
+  else
+    [ -L "$base/current" ] || exit 1
+  fi
+  id tatasim >/dev/null 2>&1 || useradd --system --user-group --home-dir "$data" --shell /usr/sbin/nologin tatasim
+  install -d -m 700 -o tatasim -g tatasim "$data"
+  install -d -m 750 -g tatasim "$conf"
+  dest="$base/releases/$(date +%Y%m%d%H%M%S)"
+  mkdir -p "$dest"
+  cp -R ../server ../deploy ../tools "$dest/"
+  chmod 755 "$dest"/{server,deploy,tools} "$dest/deploy/manage"
+  chmod 644 "$dest"/server/*.{py,txt,html,js,css,webmanifest,png}
+  python3 -m venv "$dest/venv"
+  "$dest/venv/bin/pip" install -r "$dest/server/requirements.txt"
+  (cd "$dest/server"; "$dest/venv/bin/python" -m unittest)
+  if [ ! -e "$conf/master.key" ]; then
+    [ ! -e "$data/gateway.db" ] || exit 1
+    (umask 077; "$dest/venv/bin/python" -c 'from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())' > "$conf/master.key")
+    chown root:tatasim "$conf/master.key"
+    chmod 640 "$conf/master.key"
+  fi
+  [ -e "$conf/gateway.env" ] || install -m 600 gateway.env.example "$conf/gateway.env"
+  if [ "$1" = upgrade ]; then
+    systemctl stop tatasim
+    run_store backup
+    cp -a "$data/backups/daily$(date -u +%F).enc" "$data/pre-upgrade-$(date +%s).enc"
+    ln -sfn "$(readlink -f "$base/current")" "$base/previous"
+  fi
+  switch_release "$dest"
+  if [ "$1" = upgrade ]; then systemctl start tatasim; else echo "请先完成端口和 SIM_HASH 配置，尚未启动"; fi
+  ;;
+start)
+  if grep -q REPLACE "$conf/gateway.env"; then echo "请先完成配置";exit 1;fi
+  systemctl enable --now tatasim tatasim-backup.timer ;;
+pair|backup|revoke-all) run_store "$1" ;;
+phones)
+  set -a
+  source "$conf/gateway.env"
+  set +a
+  runuser -u tatasim --preserve-environment -- "$base/current/venv/bin/python" -B "$base/current/server/phone_auth.py"
+  ;;
+restore-check) run_store restore "$2" "$data/checked-$(date +%s).db" ;;
+rollback)
+  [ -d "$base/previous" ] || exit 1
+  systemctl stop tatasim
+  run_store backup
+  switch_release "$(readlink -f "$base/previous")"
+  systemctl start tatasim ;;
+uninstall)
+  systemctl disable --now tatasim tatasim-backup.timer
+  if [ -e /etc/systemd/system/tatasim-radio.timer ]; then systemctl disable --now tatasim-radio.timer; fi
+  rm -f /etc/systemd/system/tatasim{.service,-backup.timer,-backup.service}
+  systemctl daemon-reload
+  echo "已卸载服务，保留版本目录、密钥、配置和数据库" ;;
+*) echo "install | start | upgrade | rollback | pair | phones | backup | restore-check FILE | revoke-all | uninstall";exit 1 ;;
+esac

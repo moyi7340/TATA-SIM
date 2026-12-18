@@ -1,0 +1,102 @@
+#!/usr/bin/python3
+"""Read-only carrier profile snapshot. Store no SIM id, cell id or personal data."""
+import json,os,re,subprocess,time
+from pathlib import Path
+import fcntl,select,struct
+
+def fields_for(data,cid,service,message,tags):
+    # Return only the requested TLVs from this client and transaction.
+    if len(data)<13 or data[:1]!=b"\x01" or int.from_bytes(data[1:3],"little")!=len(data)-1 or data[4:11]!=bytes([service,cid,2,1,0,message,0]):
+        return None
+    if len(data)!=13+int.from_bytes(data[11:13],'little'):
+        return None
+    fields={}
+    offset=13
+    while offset+3<=len(data):
+        tag,n=struct.unpack_from('<BH',data,offset)
+        offset+=3
+        if offset+n>len(data):return None
+        if tag in tags:
+            if tag in fields:return None
+            fields[tag]=data[offset:offset+n]
+        offset+=n
+    if offset!=len(data) or fields.get(2)!=bytes(4):return None
+    return fields
+
+def domain_result(data,cid):
+    fields=fields_for(data,cid,3,0x4d,(2,0x2a))
+    if not fields or len(fields.get(0x2a,b''))!=4:return None
+    value=int.from_bytes(fields[0x2a],'little')
+    if value>3:return None
+    return {'lte_voice_domain':('none','ims','1x','3gpp')[value]}
+
+def pdp_result(data,cid):
+    fields=fields_for(data,cid,33,40,(2,16,17))
+    if not fields or fields.get(16) not in (b'\0',b'\1'):
+        return None
+    result={'ims_pdp':bool(fields[16][0])}
+    if not result['ims_pdp'] and len(fields.get(17,b''))==4:
+        result['ims_pdp_error']=int.from_bytes(fields[17],'little')
+    return result
+
+def query(service,name,message,parse_frame):
+    def client(arg):
+        return subprocess.run(['/usr/bin/qmicli','-d','/dev/cdc-wdm0','--device-open-qmi','--'+name+'-noop',arg],
+            check=True,text=True,timeout=4,capture_output=True,env={'LC_ALL':'C','PATH':'/usr/bin:/bin'}).stdout
+    match=re.search(r"CID:\s*'?([0-9]+)",client('--client-no-release-cid'),re.I)
+    if not match:return {}
+    cid=int(match[1])
+    try:
+        with open('/dev/cdc-wdm0','r+b',buffering=0) as dev:
+            os.set_blocking(dev.fileno(),False)
+            dev.write(struct.pack('<BHBBBBHHH',1,12,0,service,cid,0,1,message,0))
+            deadline=time.monotonic()+2
+            while time.monotonic()<deadline and select.select([dev],[],[],max(0,deadline-time.monotonic()))[0]:
+                frame=dev.read(8192)
+                if not frame:return {}
+                if frame[4:11]==bytes([service,cid,2,1,0,message,0]):
+                    return parse_frame(frame,cid) or {}
+            return {}
+    finally:
+        client('--client-cid='+str(cid))
+
+def read(option):
+    return subprocess.run(['/usr/bin/qmicli','-d','/dev/cdc-wdm0','--device-open-qmi',option],check=True,text=True,timeout=6,capture_output=True,env={'LC_ALL':'C','PATH':'/usr/bin:/bin'}).stdout
+def status(option, prefix=''):
+    try:
+        data=read(option)
+    except (OSError,subprocess.SubprocessError):
+        return None
+    match=re.search(prefix+r"Status:\s*'([^']+)'",data)
+    return match[1] if match else None
+
+def parse(data):
+    for part in re.split(r'Configuration \d+:',data):
+        if re.search(r'Status:\s*Active\b',part):
+            return re.search(r'Description:\s*([a-zA-Z0-9_.-]+)',part)[1]
+    return None
+
+def snapshot():
+    profile=parse(read('--pdc-list-configs=software'))
+    network=read('--nas-get-system-info')
+    result=dict(profile=profile,checked=int(time.time()),lte=bool(re.search("LTE service:\\s*Status: 'available'",network)),ims_advertised="IMS voice support: 'yes'" in network)
+    result['ims_registration']=status('--imsa-get-ims-registration-status')
+    result['ims_voice']=status('--imsa-get-ims-services-status',r'Voice service\s+')
+    if result['lte'] or result['ims_registration'] is not None:
+        try:result.update(query(33,'imsa',40,pdp_result))
+        except (OSError,subprocess.SubprocessError):pass
+    if result['lte']:
+        try:result.update(query(3,'nas',0x4d,domain_result))
+        except (OSError,subprocess.SubprocessError):pass
+    return result
+
+if __name__=='__main__':
+    path=Path('/run/tatasim-radio.json')
+    mutex=open("/run/tatasim-radio.lock","a")
+    try:fcntl.flock(mutex,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    except BlockingIOError:raise SystemExit(0)
+    result=snapshot()
+    tmp=path.with_suffix('.new')
+    tmp.write_text(json.dumps(result))
+    tmp.chmod(0o644)
+    tmp.replace(path)

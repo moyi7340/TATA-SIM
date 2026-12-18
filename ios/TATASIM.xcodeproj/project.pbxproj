@@ -1,0 +1,42 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 56;
+ objects = {
+ AAAAAAAAAAAAAAAAAAAAAA32 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemCalls.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA33 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA32; };
+ AAAAAAAAAAAAAAAAAAAAAA30 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeLine.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA31 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA30; };
+ AAAAAAAAAAAAAAAAAAAAAA28 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAudio.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA29 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA28; };
+ AAAAAAAAAAAAAAAAAAAAAA26 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelephonePCM.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA27 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA26; };
+ AAAAAAAAAAAAAAAAAAAAAA24 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTransport.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA25 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA24; };
+ AAAAAAAAAAAAAAAAAAAAAA20 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA21 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA20; };
+ AAAAAAAAAAAAAAAAAAAAAA01 = {isa = PBXProject; attributes = {TargetAttributes = {AAAAAAAAAAAAAAAAAAAAAA05 = {SystemCapabilities = {com.apple.Push = {enabled = 1; }; com.apple.BackgroundModes = {enabled = 1; }; }; }; }; }; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA02; compatibilityVersion = "Xcode 14.0"; developmentRegion = "zh-Hans"; knownRegions = ("zh-Hans", Base, en); mainGroup = AAAAAAAAAAAAAAAAAAAAAA03; productRefGroup = AAAAAAAAAAAAAAAAAAAAAA04; targets = (AAAAAAAAAAAAAAAAAAAAAA05,); projectDirPath = ""; projectRoot = ""; };
+ AAAAAAAAAAAAAAAAAAAAAA02 = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA06,AAAAAAAAAAAAAAAAAAAAAA07,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ AAAAAAAAAAAAAAAAAAAAAA03 = {isa = PBXGroup; children = (AAAAAAAAAAAAAAAAAAAAAA20,AAAAAAAAAAAAAAAAAAAAAA32,AAAAAAAAAAAAAAAAAAAAAA30,AAAAAAAAAAAAAAAAAAAAAA28,AAAAAAAAAAAAAAAAAAAAAA26,AAAAAAAAAAAAAAAAAAAAAA24,AAAAAAAAAAAAAAAAAAAAAA08,AAAAAAAAAAAAAAAAAAAAAA09,AAAAAAAAAAAAAAAAAAAAAA22,AAAAAAAAAAAAAAAAAAAAAA10,AAAAAAAAAAAAAAAAAAAAAA04,); sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA04 = {isa = PBXGroup; name = Products; children = (AAAAAAAAAAAAAAAAAAAAAA11,); sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA05 = {isa = PBXNativeTarget; buildConfigurationList = AAAAAAAAAAAAAAAAAAAAAA12; buildPhases = (AAAAAAAAAAAAAAAAAAAAAA13,AAAAAAAAAAAAAAAAAAAAAA14,AAAAAAAAAAAAAAAAAAAAAA15,); buildRules = (); dependencies = (); name = TATASIM; productName = TATASIM; productReference = AAAAAAAAAAAAAAAAAAAAAA11; productType = "com.apple.product-type.application"; };
+ AAAAAAAAAAAAAAAAAAAAAA06 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = iphoneos; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; }; };
+ AAAAAAAAAAAAAAAAAAAAAA07 = {isa = XCBuildConfiguration; name = Release; buildSettings = {SDKROOT = iphoneos; CLANG_ENABLE_MODULES = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; }; };
+ AAAAAAAAAAAAAAAAAAAAAA08 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TATASIM.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA09 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gateway.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA10 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = TATASIM.entitlements; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA11 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = TATASIM.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ AAAAAAAAAAAAAAAAAAAAAA12 = {isa = XCConfigurationList; buildConfigurations = (AAAAAAAAAAAAAAAAAAAAAA16,AAAAAAAAAAAAAAAAAAAAAA17,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+ AAAAAAAAAAAAAAAAAAAAAA13 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA18,AAAAAAAAAAAAAAAAAAAAAA33,AAAAAAAAAAAAAAAAAAAAAA31,AAAAAAAAAAAAAAAAAAAAAA29,AAAAAAAAAAAAAAAAAAAAAA27,AAAAAAAAAAAAAAAAAAAAAA25,AAAAAAAAAAAAAAAAAAAAAA19,AAAAAAAAAAAAAAAAAAAAAA23,); runOnlyForDeploymentPostprocessing = 0; };
+ AAAAAAAAAAAAAAAAAAAAAA14 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+ AAAAAAAAAAAAAAAAAAAAAA15 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (AAAAAAAAAAAAAAAAAAAAAA21,); runOnlyForDeploymentPostprocessing = 0; };
+ AAAAAAAAAAAAAAAAAAAAAA16 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {APS_ENV = development; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; PRODUCT_BUNDLE_IDENTIFIER = com.example.tatasim; INFOPLIST_FILE = Info.plist; CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = TATASIM.entitlements; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; PRODUCT_NAME = "$(TARGET_NAME)"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "TATA SIM"; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "连接你的树莓派短信网关"; INFOPLIST_KEY_NSFaceIDUsageDescription = "解锁私人通信"; INFOPLIST_KEY_NSContactsUsageDescription = "选择短信收件人"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_NSMicrophoneUsageDescription = "在你确认接听或拨号后，通过家庭 SIM 卡传送通话语音"; MARKETING_VERSION = 1.10.0; CURRENT_PROJECT_VERSION = 9; }; };
+ AAAAAAAAAAAAAAAAAAAAAA17 = {isa = XCBuildConfiguration; name = Release; buildSettings = {APS_ENV = production; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; PRODUCT_BUNDLE_IDENTIFIER = com.example.tatasim; INFOPLIST_FILE = Info.plist; CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = TATASIM.entitlements; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; PRODUCT_NAME = "$(TARGET_NAME)"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "TATA SIM"; INFOPLIST_KEY_NSLocalNetworkUsageDescription = "连接你的树莓派短信网关"; INFOPLIST_KEY_NSFaceIDUsageDescription = "解锁私人通信"; INFOPLIST_KEY_NSContactsUsageDescription = "选择短信收件人"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; INFOPLIST_KEY_NSMicrophoneUsageDescription = "在你确认接听或拨号后，通过家庭 SIM 卡传送通话语音"; MARKETING_VERSION = 1.10.0; CURRENT_PROJECT_VERSION = 9; }; };
+ AAAAAAAAAAAAAAAAAAAAAA18 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA08; };
+ AAAAAAAAAAAAAAAAAAAAAA22 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemotePhone.swift; sourceTree = "<group>"; };
+ AAAAAAAAAAAAAAAAAAAAAA23 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA22; };
+ AAAAAAAAAAAAAAAAAAAAAA19 = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAAA09; };
+ };
+ rootObject = AAAAAAAAAAAAAAAAAAAAAA01;
+}

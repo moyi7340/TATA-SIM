@@ -1,0 +1,208 @@
+#!/bin/bash
+set -eu -o pipefail
+umask 077
+cd /opt/tatasim/current/server
+set -a
+source /etc/tatasim/gateway.env
+set +a
+q(){ timeout 15 qmicli -d /dev/cdc-wdm0 --device-open-qmi "$@"; }
+profiles(){ q --pdc-list-configs=software; }
+mode(){ python3 /opt/tatasim/current/tools/profile_selection.py "$@"; }
+active(){ profiles | awk '/Description:/{p=$2} /Status: +Active/{print p}'; }
+id(){ awk -v p="$1" '/Description:/{n=$2} /ID:/ && n==p {gsub(/:/,"",$2);print $2}' "$backup/before"; }
+switch_profile(){
+ local code
+ code=$(id "$1")
+ [[ "$code" =~ ^[0-9A-F]{40}$ ]] || return 1
+ q --pdc-activate-config="software,$code" || true
+ sleep 18
+}
+ready(){
+ for i in {1..15};do
+  if [[ -c /dev/cdc-wdm0 && -c "$AT_PORT" && -c "$PCM_PORT" ]] && [[ $(active) == "$1" ]];then
+   if q --nas-get-serving-system > "$backup/network-after" && grep -q "Registration state: 'registered'" "$backup/network-after" && grep -q "PS: 'attached'" "$backup/network-after" && grep -q "CS: 'attached'" "$backup/network-after"; then
+    echo "Verified $1 and network attached"
+    return 0
+   fi
+  fi
+  sleep 3
+ done
+ return 1
+}
+serial_check(){
+ ../venv/bin/python - <<'PY'
+import modem,os
+m=modem.Modem(os.environ['AT_PORT'])
+m.check_sim()
+print('SIM and SMS checked',m.network(),m.signal())
+print('IMS active',any(x.replace(' ','')=='+CGACT:2,1' for x in m.at('AT+CGACT?')))
+m.port.close()
+PY
+}
+backup=$(mktemp -d /root/tata-selection.XXXXXXXX)
+echo "Saved $backup"
+exec 9>/run/tatasim-radio.lock
+flock -w 30 9
+profiles >"$backup/before"
+q --wds-get-profile-list=3gpp >"$backup/pdp"
+q --nas-get-system-selection-preference >"$backup/selection"
+mode >"$backup/automatic"
+cat "$backup/automatic"
+[[ $(active) == VoLTE-ATT && -n $(id ROW_Gen_NonVoLTE) ]]
+grep -q 'selection 0$' "$backup/automatic"
+grep -q "Network selection preference: 'automatic'" "$backup/selection"
+../venv/bin/python - <<'PY'
+from store import *
+assert not sql('select count(*) from forwarding').fetchone()[0]
+a=items('call',1)
+assert not a or a[0]['status'] in ['ended','blocked','missed']
+assert not sql("select count(*) from queue where state in ('queued','sending')").fetchone()[0]
+PY
+/opt/tatasim/current/deploy/manage backup
+cleanup(){
+ flock -u 9
+ systemctl start tatasim
+ systemctl start tatasim-radio.timer
+ systemctl start tatasim-radio.service || true
+}
+ims(){
+ ../venv/bin/python -u - "$1" "$backup" <<'PY'
+import os,re,subprocess,struct,time,select,secrets
+dev='/dev/cdc-wdm0'
+def cli(arg):
+ return subprocess.check_output(['qmicli','-d',dev,'--device-open-qmi','--ims-noop',arg],timeout=18,text=True)
+def query(mid,body=b''):
+ assert mid in {0x54,0x53,0x37,0x36}
+ cid=int(re.search(r"CID:\s*'?([0-9]+)",cli('--client-no-release-cid'),re.I)[1])
+ fd=None
+ try:
+  fd=os.open(dev,os.O_RDWR|os.O_NONBLOCK)
+  assert not body or mid in (0x53,0x36)
+  packet=struct.pack('<BHBBBBHHH',1,len(body)+12,0,18,cid,0,1,mid,len(body))+body
+  os.write(fd,packet)
+  end=time.monotonic()+8
+  while time.monotonic()<end:
+   if not select.select([fd],[],[],1)[0]:continue
+   data=os.read(fd,8192)
+   if len(data)<13 or data[4:6]!=bytes([18,cid]) or int.from_bytes(data[9:11],'little')!=mid:continue
+   fields={}
+   offset=13
+   while offset+3<=len(data):
+    tag,n=struct.unpack_from('<BH',data,offset)
+    offset+=3
+    if offset+n<=len(data):fields[tag]=data[offset:offset+n]
+    offset+=n
+   if data[6]==2:return fields
+  raise TimeoutError()
+ finally:
+  if fd is not None:os.close(fd)
+  cli('--client-cid='+str(cid))
+
+import sys,json,modem
+from pathlib import Path
+action=sys.argv[1]
+saved=Path(sys.argv[2])/('ims-'+('att' if action in ('att','initial') else 'row'))
+def get():
+ d={}
+ for mid,tags in [(0x54,[17,18,19,20,24]),(0x37,[18,19])]:
+  a=query(mid)
+  if a.get(2)!=bytes(4):
+   print('IMS query unavailable',hex(mid),a.get(2));continue
+  for k in tags:
+   if a.get(k) in (bytes(1),bytes([1])):d[str(k if mid==0x54 else k+20)]=a[k][0]
+ return d
+def write(mid,pairs):
+ b=b''.join(bytes([tag,1,0,val]) for tag,val in pairs)
+ r=query(mid,b)
+ print('apply',hex(mid),r.get(2,b'').hex())
+if action=='row':
+ m=modem.Modem(os.environ['AT_PORT'])
+ try:
+  try:print('generic AT state',m.at('AT+VOLTESETTING?'))
+  except modem.Rejected as e:print('generic AT read',e)
+  try:print('generic enable result',m.at('AT+VOLTESETTING=1',15))
+  except modem.Rejected as e:print('generic AT enable',e)
+  try:print('generic readback',m.at('AT+VOLTESETTING?'))
+  except modem.Rejected as e:print('generic AT readback',e)
+ finally:m.port.close()
+ time.sleep(3)
+try:original=get()
+except subprocess.CalledProcessError:
+ if action!='row':raise
+ print('Generic profile has no accessible IMS settings client')
+ sys.exit(3)
+print('IMS flags',action,original)
+if action in ('initial','row'):
+ saved.write_text(json.dumps(original))
+if action=='initial':
+ assert original.get('17')==original.get('18')==original.get('39')==1
+ sys.exit()
+m=modem.Modem(os.environ['AT_PORT'])
+def setting():
+ try:return m.at('AT+VOLTESETTING?')
+ except modem.Rejected:return ['not supported']
+print('AT VoLTE',setting())
+target=json.loads(saved.read_text())
+if action=='row':
+ if '+VOLTESETTING: 1' not in setting():
+  try:m.at('AT+VOLTESETTING=1',12)
+  except modem.Rejected as e:print('AT enable rejected',e)
+ for k in ('17','18','39'):
+  if k in target:target[k]=1
+if action=='att' and '+VOLTESETTING: 1' not in setting():
+ try:m.at('AT+VOLTESETTING=1',12)
+ except modem.Rejected:pass
+now=get()
+if '39' in target and now.get('39')!=target['39']:
+ write(0x36,[(18,target['39'])])
+if all(k in target for k in ('17','18')) and (action in ('row','att') or any(now.get(k)!=target[k] for k in ('17','18'))):
+ write(0x53,[(int(k)-1,target[k]) for k in ('17','18','19','20','24') if k in target])
+print('readback',get(),setting())
+if action=='att' and m.network()['operator']=='AT&T' and any(re.match(r'\+CGDCONT: *2,"[^"]+","ims"',l,re.I) for l in m.at('AT+CGDCONT?')) and not any(l.replace(' ','')=='+CGACT:2,1' for l in m.at('AT+CGACT?')):
+ try:m.at('AT+CGACT=1,2',40)
+ except modem.Rejected:print('IMS context unavailable')
+print('network',m.network())
+m.port.close()
+PY
+}
+voice(){
+ local reg services
+ reg=$(q --imsa-get-ims-registration-status) || return 1
+ services=$(q --imsa-get-ims-services-status) || return 1
+ echo "$reg" | grep 'Status:' || true
+ echo "$services" | grep -A1 'Voice service' || true
+ grep -q "Status: 'registered'" <<<"$reg" && grep -A1 'Voice service' <<<"$services" | grep -q "Status: 'available'"
+}
+ims initial
+keep=0
+finish(){
+ trap - EXIT
+ set +e
+ if [[ $keep == 0 ]];then
+  echo "Returning to VoLTE-ATT"
+  if [[ $(active) == ROW_Gen_NonVoLTE && -f $backup/ims-row ]];then ims undo;fi
+  if [[ $(active) != VoLTE-ATT ]];then switch_profile VoLTE-ATT;fi
+  ready VoLTE-ATT
+  if [[ $(active) == VoLTE-ATT ]];then ims att;serial_check;voice;fi
+ fi
+ cleanup
+}
+trap finish EXIT
+trap 'exit 2' TERM INT
+systemctl stop tatasim-radio.timer tatasim-radio.service tatasim
+switch_profile ROW_Gen_NonVoLTE
+ready ROW_Gen_NonVoLTE
+serial_check
+q --get-service-version-info > "$backup/generic-services"
+grep -Ei 'ims|voice' "$backup/generic-services" || true
+if ! ims row;then
+ q --imsa-get-ims-registration-status || true
+ q --imsa-get-ims-services-status |head -8 || true
+ echo 'Generic IMS configuration not accessible'
+ exit 3
+fi
+for i in {1..6};do
+ sleep 5
+ if voice;then sleep 5;if voice && ready ROW_Gen_NonVoLTE;then keep=1;break;fi;fi
+done
+echo "Verified voice: $keep"

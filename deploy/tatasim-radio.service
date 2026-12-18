@@ -1,0 +1,11 @@
+[Unit]
+Description=TATA SIM read-only carrier check
+ConditionPathExists=/dev/cdc-wdm0
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/tatasim-radio
+TimeoutStartSec=30
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/run

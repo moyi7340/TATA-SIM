@@ -1,0 +1,8 @@
+# Example only. Replace the two identifiers before using on the gateway.
+[Service]
+LoadCredential=tatasim-dev.p8:/etc/tatasim/tatasim-dev.p8
+Environment=APNS_KEY=%d/tatasim-dev.p8
+Environment=APNS_ENV=development
+Environment=TEAM_ID=REPLACE
+Environment=KEY_ID=REPLACE
+Environment=BUNDLE_ID=com.example.tatasim

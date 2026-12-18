@@ -1,0 +1,17 @@
+[Unit]
+Description=TATA SIM QMI voice session
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/tatasim-qmi
+StandardInput=socket
+StandardOutput=socket
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run
+PrivateTmp=yes
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+DevicePolicy=closed
+DeviceAllow=/dev/cdc-wdm0 rw
+CapabilityBoundingSet=
+RuntimeMaxSec=3700
+LimitCORE=0

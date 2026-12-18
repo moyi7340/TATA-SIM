@@ -1,0 +1,9 @@
+{
+  "name": "TATA SIM",
+  "short_name": "TATA SIM",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "icons": [{"src":"./apple-touch-icon.png","type":"image/png","sizes":"180x180"}]
+}

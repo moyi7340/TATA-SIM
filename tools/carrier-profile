@@ -1,0 +1,65 @@
+#!/bin/bash
+# Experimental. Select an installed software profile; never delete profiles.
+set -euo pipefail
+umask 077
+cd /opt/tatasim/current/server
+set -a
+. /etc/tatasim/gateway.env
+set +a
+case "$1" in
+  VoLTE-ATT|ROW_Gen_NonVoLTE) target=$1 ;;
+  *) exit 2 ;;
+esac
+qmi(){ timeout 20 qmicli -d /dev/cdc-wdm0 --device-open-qmi "$@"; }
+profiles(){ qmi --pdc-list-configs=software; }
+active(){ awk '/Description:/{profile=$2} /Status: +Active/{print profile}'; }
+ident(){ awk -v p="$1" '/Description:/{profile=$2} /ID:/ && p==profile {gsub(/:/,"",$2);print $2}'; }
+b=$(mktemp -d /root/tatasim-carrier.XXXXXXXX)
+echo "Snapshot $b"
+profiles >"$b/before"
+qmi --wds-get-profile-list=3gpp >"$b/pdp"
+qmi --nas-get-system-selection-preference >"$b/network"
+old=$(active <"$b/before")
+oldid=$(ident "$old" <"$b/before")
+to=$(ident "$target" <"$b/before")
+echo "Profile $old -> $target"
+[[ "$oldid" =~ ^[0-9A-F]{40}$ && "$to" =~ ^[0-9A-F]{40}$ ]]
+[[ "$old" != "$target" ]] || exit 0
+../venv/bin/python - <<'PY'
+from store import *
+a=items('call',1)
+assert not a or a[0]['status'] in ['ended','blocked','missed']
+assert not sql("select count(*) from queue where state in ('queued','sending')").fetchone()[0]
+PY
+/opt/tatasim/current/deploy/manage backup
+trap 'systemctl start tatasim' EXIT
+systemctl stop tatasim
+switch(){
+  qmi --pdc-activate-config="software,$1" || true
+  sleep 6
+  for n in {1..15};do
+    if [[ -c /dev/cdc-wdm0 && -c "$AT_PORT" ]] && profiles > "$b/status" && [[ $(active <"$b/status") == "$2" ]];then
+      echo "Confirmed $2"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+registered(){
+ for n in {1..16};do
+   if qmi --nas-get-serving-system >"$b/registration" && grep -q "Registration state: 'registered'" "$b/registration" && grep -q "PS: 'attached'" "$b/registration";then
+     echo 'Network attached'
+     return 0
+   fi
+   sleep 3
+ done
+ return 1
+}
+if switch "$to" "$target" && registered; then
+  echo 'Network check passed'
+else
+  echo 'Trying previous profile'
+  switch "$oldid" "$old" && registered
+  exit 1
+fi

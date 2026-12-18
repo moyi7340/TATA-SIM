@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>TATA SIM · 设备配对</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 18px;min-height:100svh;display:grid;place-items:center;background:#f5f7fa;color:#122132;font:16px/1.6 -apple-system,"PingFang SC",sans-serif}
+main{width:min(100%,418px);border-radius:24px;overflow:hidden;box-shadow:0 16px 56px #142a3e14;border:1px solid #dde4ec;background:white}
+header{display:flex;align-items:center;gap:14px;min-height:108px;background:linear-gradient(125deg,#092c39,#0a6a67);color:white;font-size:22px;font-weight:700;padding:24px 26px}
+svg{width:44px;height:44px;padding:8px;border-radius:13px;background:#76e5d6;color:#123032}
+section{padding:24px 26px 28px}h1{font-size:23px;line-height:1.35;margin:0 0 10px}p{color:#536479;margin:0 0 12px;font-size:15px}
+a{display:flex;align-items:center;justify-content:center;gap:10px;background:#08746c;color:white;min-height:50px;border-radius:13px;margin:24px 0 14px;font-weight:650;text-decoration:none}
+a:focus-visible{outline-offset:3px;outline:3px solid #148e85}small{color:#536479;font-size:13px;display:block}
+@media(prefers-color-scheme:dark){body{background:#000;color:#f4f5f6}main{background:#131517;border-color:#313437}p,small{color:#b7c1cc}a{color:#092d31;background:#76e5d6}}
+</style>
+</head>
+<body><main>
+<header><svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M8 2v2m8-2v2m6 4h-2m2 8h-2m-4 6v-2m-8 2v-2m-6-4h2m-2-8h2"/></svg>TATA SIM</header>
+<section><h1>连接这台设备</h1>
+<p>请用已授权的邮箱验证身份。配对后，就能在这里使用远程短信和电话。</p>
+<a id="enroll" href="/">用邮箱验证并配对 <span aria-hidden="true">→</span></a>
+<small>只在自己的设备上配对。已在其他浏览器配对时，请用原浏览器打开。</small>
+</section></main>
+<script>
+// A cross-site link may omit Strict cookies on its first navigation.
+// Recheck from the same site once, without exposing a credential to JavaScript.
+if(location.search!=='?resume'){
+  fetch('/phone/api/v1/mobile/version',{redirect:'manual',cache:'no-store'}).then(r=>{
+    if(r.status===200&&r.headers.get('content-type')?.includes('application/json')){
+      location.replace('/phone/?resume')
+    }
+  }).catch(()=>{})
+}
+</script></body></html>
