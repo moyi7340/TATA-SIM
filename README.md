@@ -2,7 +2,20 @@
 
 **公开源码 · 仅限非商业使用**　[许可全文](LICENSE) · [树莓派安装](docs/INSTALL.md) · [iPhone 与远程访问](docs/CLOUDFLARE.md) · [GitHub 发布](docs/PUBLISH.md)
 
-把实体 SIM 留在家中的树莓派上，用手机或 Mac 收发短信、接听和拨打电话。项目以 SIM7600NA-H 和中国联通卡为参考，语音依赖模块固件、USB 音频接口、号码业务和当地网络。其他组合需自行验证。项目不提供 eSIM 下载、号码、套餐或 iMessage 服务。
+把实体 SIM 留在家中的树莓派上，用手机或 Mac 收发短信、接听和拨打电话。项目不提供 eSIM 下载、号码、套餐或 iMessage 服务。
+
+## 实测硬件与系统
+
+| 部件 | 实测配置 | 用途 |
+| --- | --- | --- |
+| 主机 | Raspberry Pi 4 Model B（4 GB，Rev 1.4） | 运行网关、管理短信和通话 |
+| 系统盘 | 128 GB microSD 卡 | 安装树莓派操作系统。128 GB 是本次使用的容量，项目未规定这一最低容量 |
+| 操作系统 | Debian GNU/Linux 13（trixie），64 位 ARM | 运行 Python 服务和 systemd |
+| 4G 扩展板 | [微雪 Waveshare SIM7600NA-H 4G HAT（北美版）](https://www.waveshare.com/product/iot-communication/long-range-wireless/sim7600na-h-4g-hat.htm) | 插入实体 SIM，通过 USB 连接树莓派 |
+| 板载模组 | SIMCom SIM7600NA-H，固件 LE20B02SIM7600NA，子版本 B02V01 | 通过 AT 指令控制短信与呼叫，通过 USB PCM 收发语音 |
+| 实体 SIM | 中国联通，实测在美国 AT&T 网络漫游 | 使用运营商短信和 VoLTE 语音业务 |
+
+**选购时请核对完整型号。** 本项目实测的是带 SIM 卡槽和 USB 接口的整块 HAT。厂商也列出了 Jetson Nano 兼容性和 GNSS 定位能力，本项目没有验证这两项。其他模组、固件或运营商组合需要另行确认 VoLTE 和双向音频。
 
 ## 从哪里开始
 
@@ -28,7 +41,7 @@ MODE=demo DATA_DIR="$PWD/demo-data" .venv/bin/python -m uvicorn main:app --app-d
 ## 运行方式
 
 ```text
-实体 SIM ↔ SIM7600 模组 ↔ USB 串口和 PCM 音频 ↔ 树莓派网关
+实体 SIM ↔ 微雪 SIM7600NA-H 4G HAT ↔ USB 串口和 PCM 音频 ↔ 树莓派网关
                                               ├─ 局域网 HTTPS ↔ Mac / iPhone
                                               ├─ Cloudflare Tunnel ↔ 配对的手机
                                               ├─ Apple 推送 → iOS 通知和 CallKit
